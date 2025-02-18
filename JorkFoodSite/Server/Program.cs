@@ -1,40 +1,49 @@
 using JorkFoodSite.Server;
-using JorkFoodSite.Server.Hubs;
+using Microsoft.AspNetCore;
 
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-
-builder.Services.AddControllersWithViews();
-builder.Services.AddRazorPages();
-builder.Services.AddSignalR();
-
-builder.Services.AddDbContext<AppDbContext>();
-
-WebApplication app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+namespace JorkFoodSite
 {
-    app.UseWebAssemblyDebugging();
+    public static class Program
+    {
+        public static void Main(string[] args)
+        {
+            BuildWindowsServiceHost(args).Run();
+        }
+
+        private static IHost BuildWindowsServiceHost(string[] args)
+        {
+            return Host.CreateDefaultBuilder(args)
+                       .ConfigureWebHostDefaults(webBuilder =>
+                       {
+                           webBuilder.BuildWebHost();
+                       }).UseWindowsService().Build();
+        }
+
+        public static IWebHost BuildWebHost(string[] args)
+        {
+            IWebHost host = WebHost.CreateDefaultBuilder(args)
+              .BuildWebHost().Build();
+
+            return host;
+        }
+
+        private static IWebHostBuilder BuildWebHost(this IWebHostBuilder webHost)
+        {
+            string basePath = PathUtils.GetBasePath(typeof(Program));
+
+            return webHost.UseContentRoot(basePath)
+               .ConfigureAppConfiguration((context, builder) =>
+               {
+                   builder.SetBasePath(basePath);
+
+                   builder.LoadAppSettings(context.HostingEnvironment.EnvironmentName, basePath);
+               }).UseStartup<Startup>();
+        }
+
+        private static void LoadAppSettings(this IConfigurationBuilder builder, string environment, string location)
+        {
+            builder.AddJsonFile(Path.Combine(location, "appsettings.json"), true);
+            builder.AddJsonFile(Path.Combine(location, $"appsettings.{environment}.json"), true);
+        }
+    }
 }
-else
-{
-    app.UseExceptionHandler("/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
-}
-
-app.UseHttpsRedirection();
-
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
-
-app.UseRouting();
-
-app.MapRazorPages();
-app.MapControllers();
-app.MapHub<AppHub>("/hub");
-app.MapFallbackToFile("index.html");
-
-app.Run();
